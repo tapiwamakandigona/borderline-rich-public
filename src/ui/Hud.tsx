@@ -1,5 +1,5 @@
 // In-game HUD: money, income, rank, heat/rep, clock + region pulse, goal, hustle and the nav bar.
-import { useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import { useSession, CountUp } from './kit';
 import { Icon } from './icons';
 import { derived, netWorth } from '../core/economy';
@@ -8,7 +8,7 @@ import { RANKS, goalsFor } from '../core/data/progression';
 import { REGION } from '../core/data/regions';
 import { DAY } from '../core/constants';
 import { SEASONS, SEASON_MULT, seasonIndex, highSeason, TOURISM_HIGH, TOURISM_LOW, strikeActive, PORT_MAX_SHIPS, portMult, portShipments } from '../core/mechanics';
-import { comboMult, hustlePerTap, collectAll } from '../core/actions';
+import { comboMult, hustlePerTap, collectAll, starterSite } from '../core/actions';
 import { JUICE } from './juice';
 import type { GameState } from '../core/types';
 import type { SheetId } from '../app/session';
@@ -72,6 +72,10 @@ export function Hud() {
   const rank = RANKS[ri], nextRank = RANKS[ri + 1];
   const rankPct = nextRank ? Math.max(0, Math.min(1, (nw - rank.min) / (nextRank.min - rank.min))) : 1;
   const goal = goalsFor(st.homeRegion)[st.goalIndex];
+  const site = useMemo(
+    () => goal?.id === 'firstbiz' && !st.stats.bizBought ? starterSite(st) : undefined,
+    [st, st.rev, st.currentRegion, goal?.id, st.stats.bizBought],
+  );
   const pulse = regionPulse(st);
   const R = REGION[st.currentRegion];
   const [goalOpen, setGoalOpen] = useState(false);
@@ -128,10 +132,21 @@ export function Hud() {
         <span class={`pulse ${pulse.tone}`} data-testid="pulse">{pulse.label}</span>
       </div>
       {goal && (
-        <button class={`goal${goalOpen ? ' open' : ''}`} data-testid="goal" onClick={() => setGoalOpen(!goalOpen)}>
-          <span class="goal-k">Goal</span>
+        <button class={`goal${goalOpen ? ' open' : ''}`} data-testid="goal" aria-expanded={goalOpen} onClick={() => setGoalOpen(!goalOpen)}>
+          <span class="goal-k">Goal {goal.id === 'hustle10' && `${Math.min(st.stats.hustles, 10)}/10`}</span>
           <span class="goal-t">{goal.text}</span>
-          {goalOpen && <span class="goal-h">{goal.hint}</span>}
+          {site && <span class="goal-h">{site.name} + land · {money(site.price)}</span>}
+          {goalOpen && <span class="goal-h">{site ? 'Hustle to save up. Visit the lot to choose what to build.' : goal.hint}</span>}
+        </button>
+      )}
+      {site && !s.selected.value && (
+        <button class="first-site" data-testid="first-site" onClick={() => {
+          setGoalOpen(false);
+          s.select(site.id);
+          if (!s.canDeal(site.id)) s.goTo(site.id);
+        }}>
+          <Icon name="pin" size={16} /> Visit lot
+          <span>{st.cash >= site.price ? 'Ready to build' : `Save ${money(Math.ceil(site.price - st.cash))} more`}</span>
         </button>
       )}
       <div class="hud-actions">

@@ -13,28 +13,62 @@ export function RegionSelect() {
   const s = useSession();
   const rail = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
+  const dotTarget = useRef<number | null>(null);
   const current = s.preview.value;
 
   useEffect(() => {
     const el = rail.current;
     if (!el) return;
+    const resumeSwipe = () => { dotTarget.current = null; };
     const onScroll = () => {
       clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
+        // Some WebViews finish an old native fling after the dot's scrollTo.
+        // Reassert the selected snap point once the rail comes to rest.
+        const target = dotTarget.current;
         const w = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth + 14 : el.clientWidth;
         const i = Math.max(0, Math.min(REGIONS.length - 1, Math.round(el.scrollLeft / w)));
+        if (target !== null) {
+          const rect = el.children[target].getBoundingClientRect();
+          const railRect = el.getBoundingClientRect();
+          if (rect.left < railRect.left - 1 || rect.right > railRect.right + 1) {
+            centre(target);
+          }
+          return;
+        }
         if (REGIONS[i].id !== s.preview.value) { s.sfx.play('whoosh'); s.previewRegion(REGIONS[i].id); }
       }, 140);
     };
     el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
+    const inputs = ['pointerdown', 'wheel', 'keydown', 'focusin'];
+    for (const event of inputs) el.addEventListener(event, resumeSwipe, { passive: true });
+    return () => {
+      clearTimeout(timer.current);
+      for (const event of inputs) el.removeEventListener(event, resumeSwipe);
+      el.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
-  const jump = (i: number) => {
+  const centre = (i: number) => {
     const el = rail.current;
-    if (!el) return;
-    const w = (el.firstElementChild as HTMLElement).offsetWidth + 14;
-    el.scrollTo({ left: i * w, behavior: 'smooth' });
+    const card = el?.children[i];
+    if (!el || !card) return;
+    // A dot tap overrides any remaining swipe momentum. Target the actual
+    // snap centre, including the edge padding on short screens.
+    clearTimeout(timer.current);
+    const rect = card.getBoundingClientRect();
+    const left = el.scrollLeft + rect.left - el.getBoundingClientRect().left
+      + (rect.width - el.clientWidth) / 2;
+    el.scrollTo({ left, behavior: 'instant' });
+  };
+
+  const jump = (i: number) => {
+    dotTarget.current = i;
+    centre(i);
+    if (REGIONS[i].id !== s.preview.value) {
+      s.sfx.play('whoosh');
+      s.previewRegion(REGIONS[i].id);
+    }
   };
 
   return (

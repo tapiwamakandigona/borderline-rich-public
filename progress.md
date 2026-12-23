@@ -169,3 +169,8 @@
   asphalt/sidewalk so the day scene reads instead of muddy slate. Amberfield plaza/sidewalk now meadow tones.
 - VERIFIED: e2e/world.spec.ts 8 passed (max 98-102 draw calls / 220, max 387k tris / 500k); screenshots
   for neonvale day+night, amberfield, solenne reviewed. `npm run ci` passed (CI_RC=0, budget 20752/32000).
+
+## 2026-12-23 — First business navigation and small-screen region picker
+- VERIFIED in a 390x844 touch playthrough from zero without sim shortcuts. The original guide pointed to an offscreen marker. The new local quote, savings gap and Visit lot took the player to a $92 Fuel Pump in Red Mesa, with the quoted $0.7/s visible after purchase.
+- Added coverage for every regional starter, rule changes between elections and a 320x640 first purchase. Region dot taps now override leftover swipe motion. Reuse immutable laws until the ruling party changes.
+- VERIFIED npm run ci, 125 tests and build/budget in 262 s for the isolated run. 13 browser checks passed together, and the remaining 360x640 selector check passed separately after correction. Android emulator and full rerun are pending in the existing release workflow.

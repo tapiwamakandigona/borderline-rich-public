@@ -1,7 +1,7 @@
 // The only way the UI changes game state. Every action validates, mutates and bumps state.rev.
 import type { ActionResult, GameState, RegionId, VehicleId } from './types';
 import { REGION } from './data/regions';
-import { BIZ } from './data/businesses';
+import { BIZ, STARTER } from './data/businesses';
 import {
   ACCOUNTANT_COST, BROKER_COST, CARGO_UPGRADE, HUSTLE_MAX, MAX_SHIP_SLOTS, PAINTS, RANK_BROKER, RANK_EXPAND, RANKS,
   SHIP_SLOT_COST, VEHICLE, hustleUpgradeCost,
@@ -55,6 +55,20 @@ function present(s: GameState, regionId: RegionId): ActionResult | null {
 }
 export const vacantPrice = (s: GameState, regionId: RegionId, lotId: string, bizId: string) =>
   landPrice(s, regionId, getCity(regionId).lotById[lotId]) + bizCost(s, regionId, BIZ[bizId]);
+
+/** Quote the cheapest available site for the local starter, including land and licences. */
+export function starterSite(s: GameState) {
+  const rid = s.currentRegion;
+  const biz = BIZ[STARTER[rid]];
+  let best: { id: string; price: number; name: string } | undefined;
+  for (const lot of getCity(rid).lots) {
+    if (lot.civic || s.regions[rid].lots[lot.id].owner !== 'vacant') continue;
+    if (!allowedBiz(rid, lot).includes(biz)) continue;
+    const price = vacantPrice(s, rid, lot.id, biz.id);
+    if (!best || price < best.price) best = { id: lot.id, price, name: biz.name };
+  }
+  return best;
+}
 
 export function buyVacant(s: GameState, regionId: RegionId, lotId: string, bizId: string): ActionResult {
   const p = present(s, regionId);

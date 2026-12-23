@@ -141,3 +141,5 @@ Feature ids refer to `features.json`. Check a box only when the feature's verify
 3. Find the first open task above → do only that → verify → commit → append to progress.md
    → tick the box here.
 4. Two iterations with no diff = stop and report. One retry on failure, then descope/escalate.
+
+- [x] First business guide, region selector momentum and election-aware rules lookup (23 Dec 2026).
