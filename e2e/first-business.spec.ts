@@ -13,6 +13,7 @@ test('the first goal leads to a real lot without buying it for the player', asyn
   await expect(page.getByTestId('goal')).toContainText('Fuel Pump + land');
   await page.evaluate(() => (window as unknown as { __BR: BR }).__BR.give(500));
   await expect(visit).toContainText('Ready to build');
+  await expect(visit).toHaveClass(/funded/);
   await visit.tap();
   await expect(page.getByTestId('lot-card')).toHaveAttribute('data-owner', 'vacant');
   const build = page.getByTestId('build-fuelpump');

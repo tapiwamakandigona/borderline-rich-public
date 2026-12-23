@@ -108,6 +108,14 @@ p { margin: 6px 0; line-height: 1.38; }
 .goal { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; max-width: 78%; background: rgba(25, 22, 21, .92); border: 1px solid rgba(242, 193, 78, 0.45); border-radius: 12px; padding: 6px 10px; text-align: left; backdrop-filter: blur(8px); min-height: 40px; }
 .hud:has(.first-site) ~ .toasts.free { top: calc(282px + var(--safe-t)); }
 .first-site { display: flex; align-items: center; gap: 6px; margin-top: 5px; min-height: 44px; border-radius: 12px; padding: 6px 10px; background: var(--gold); color: var(--ink); font-size: 13px; font-weight: 800; }
+.first-site { position: relative; overflow: hidden; box-shadow: 0 3px 9px #0004; }
+.first-site i { position: absolute; inset: auto 0 0; height: 4px; transform-origin: left; background: #6b4512; }
+.first-site.funded { background: #95efbe; box-shadow: 0 0 12px #57ed9e66; }
+.first-site.funded i { background: #14724b; }
+@media (prefers-reduced-motion: no-preference) {
+  .first-site i { transition: transform 120ms ease-out; }
+  .first-site { transition: background-color 200ms, box-shadow 200ms; }
+}
 .first-site span { padding-left: 8px; border-left: 1px solid #0004; font-weight: 600; }
 .goal-k { font-family: var(--display); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
 .goal-t { font-size: 13.5px; font-weight: 700; }

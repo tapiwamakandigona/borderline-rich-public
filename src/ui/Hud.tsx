@@ -140,11 +140,12 @@ export function Hud() {
         </button>
       )}
       {site && !s.selected.value && (
-        <button class="first-site" data-testid="first-site" onClick={() => {
+        <button class={`first-site${st.cash >= site.price ? ' funded' : ''}`} data-testid="first-site" onClick={() => {
           setGoalOpen(false);
           s.select(site.id);
           if (!s.canDeal(site.id)) s.goTo(site.id);
         }}>
+          <i aria-hidden="true" style={{ transform: `scaleX(${Math.min(1, Math.max(0, st.cash / site.price))})` }} />
           <Icon name="pin" size={16} /> Visit lot
           <span>{st.cash >= site.price ? 'Ready to build' : `Save ${money(Math.ceil(site.price - st.cash))} more`}</span>
         </button>
