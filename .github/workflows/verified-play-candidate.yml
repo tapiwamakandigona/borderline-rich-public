@@ -1,0 +1,91 @@
+{
+  "name": "Verified Play internal candidate",
+  "on": {
+    "push": {
+      "branches": [
+        "release-prep/device-support-20261227"
+      ]
+    },
+    "workflow_dispatch": {}
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "build": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 60,
+      "env": {
+        "EXPECTED_PACKAGE": "com.borderlinerich.game",
+        "EXPECTED_CODE": "51",
+        "EXPECTED_CERT_SHA256": "8d4dcd47498efef7bdf1f7765a7305f386b6fece64bf5c9c9171cb582988fda7",
+        "EXPECTED_ABIS": "",
+        "GAME_SLUG": "borderline-0.5.0-51"
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@v4"
+        },
+        {
+          "uses": "actions/setup-java@v4",
+          "with": {
+            "distribution": "temurin",
+            "java-version": "21"
+          }
+        },
+        {
+          "uses": "actions/setup-node@v4",
+          "with": {
+            "node-version": "22"
+          }
+        },
+        {
+          "name": "Load existing upload key and decrypt the private source",
+          "run": "set -euo pipefail\numask 077\ntest -n \"$KS_B64\" && test -n \"$STORE_PASS\" && test -n \"$ANDROID_KEY_ALIAS\"\nprintf '%s' \"$KS_B64\" | base64 -d > \"$RUNNER_TEMP/upload.keystore\"\nif [ -z \"$KEY_PASS\" ]; then KEY_PASS=\"$STORE_PASS\"; fi\nprintf '%s' \"$STORE_PASS\" > \"$RUNNER_TEMP/store-pass.txt\"\nprintf '%s' \"$KEY_PASS\" > \"$RUNNER_TEMP/key-pass.txt\"\necho \"XDG_DATA_HOME=$RUNNER_TEMP/game-test-data\" >> \"$GITHUB_ENV\"\nmkdir -p out\n\nopenssl pkcs12 -in \"$RUNNER_TEMP/upload.keystore\" -passin file:\"$RUNNER_TEMP/store-pass.txt\" -nocerts -nodes -out \"$RUNNER_TEMP/upload-private.pem\"\nopenssl cms -decrypt -binary -inform DER -in source.zip.cms -recip .github/upload-cert.pem -inkey \"$RUNNER_TEMP/upload-private.pem\" -out \"$RUNNER_TEMP/source.zip\"\nmkdir source\nunzip -q \"$RUNNER_TEMP/source.zip\" -d source\n",
+          "env": {
+            "KS_B64": "${{ secrets.ANDROID_KEYSTORE_B64 }}",
+            "STORE_PASS": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+            "KEY_PASS": "${{ secrets.ANDROID_KEY_PASSWORD }}",
+            "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}"
+          },
+          "working-directory": "."
+        },
+        {
+          "name": "Verify rules and production build",
+          "run": "set -euo pipefail\nmkdir -p out\nnpm ci\nnpm run ci > out/ci.log 2>&1 || { tail -100 out/ci.log; exit 1; }\nnpm run build:test\nnpx playwright install --with-deps chromium\nnpx playwright test > out/e2e.log 2>&1 || { tail -100 out/e2e.log; exit 1; }\nnpx cap sync android\ncd android\nbash gradlew --no-daemon bundleRelease -PversionName=0.5.0 -PversionCode=51\ncp app/build/outputs/bundle/release/app-release.aab \"../out/$GAME_SLUG.aab\""
+        },
+        {
+          "name": "Verify final signature, identity and device requirements",
+          "run": "set -euo pipefail\npython3 - <<'PY'\nfrom pathlib import Path\nimport zipfile,re,os\np=Path('out')/(os.environ['GAME_SLUG']+'.aab')\nwith zipfile.ZipFile(p) as src, zipfile.ZipFile('out/unsigned.aab','w') as dst:\n for item in src.infolist():\n  if not re.fullmatch(r'META-INF/(MANIFEST\\.MF|[^/]+\\.(SF|RSA|DSA|EC))',item.filename,re.I):\n   dst.writestr(item,src.read(item))\np.unlink()\nPY\njarsigner -keystore \"$RUNNER_TEMP/upload.keystore\" -storepass:file \"$RUNNER_TEMP/store-pass.txt\" -keypass:file \"$RUNNER_TEMP/key-pass.txt\" -digestalg SHA-256 -sigalg SHA256withRSA -signedjar \"out/$GAME_SLUG.aab\" out/unsigned.aab \"$ANDROID_KEY_ALIAS\"\nrm out/unsigned.aab\ncurl --retry 3 -fsSL https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o \"$RUNNER_TEMP/bundletool.jar\"\nexport BUNDLETOOL=\"$RUNNER_TEMP/bundletool.jar\"\npython3 tools/release_validate.py \"out/$GAME_SLUG.aab\"\nsha256sum \"out/$GAME_SLUG.aab\" > \"out/$GAME_SLUG.sha256\"\n",
+          "env": {
+            "ANDROID_KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}"
+          }
+        },
+        {
+          "name": "Encrypt the signed deliverable for local transfer",
+          "run": "mkdir -p deliverables\nopenssl cms -encrypt -binary -aes-256-cbc -in \"out/$GAME_SLUG.aab\" -outform DER -out \"deliverables/$GAME_SLUG.aab.cms\" ../.github/release-transfer.crt\ncp out/*.validation.json out/*.manifest.xml out/*.sha256 deliverables/"
+        },
+        {
+          "name": "Remove temporary signing material",
+          "run": "rm -f \"$RUNNER_TEMP/upload.keystore\" \"$RUNNER_TEMP/store-pass.txt\" \"$RUNNER_TEMP/key-pass.txt\" \"$RUNNER_TEMP/upload-private.pem\"",
+          "if": "always()"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "borderline-51-encrypted-candidate",
+            "path": "source/deliverables/\nsource/out/*.log",
+            "retention-days": 14,
+            "if-no-files-found": "error"
+          },
+          "if": "always()"
+        }
+      ],
+      "defaults": {
+        "run": {
+          "working-directory": "source"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+Internal signing/build capsule. Source is encrypted to the existing Borderline Rich upload certificate. Existing CI secrets decrypt it; the signed deliverable is encrypted to the local transfer certificate. No private signing material is committed. Source commit: 60d64cc. No production publish or public release job.
