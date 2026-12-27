@@ -17,10 +17,10 @@
       "timeout-minutes": 60,
       "env": {
         "EXPECTED_PACKAGE": "com.borderlinerich.game",
-        "EXPECTED_CODE": "51",
+        "EXPECTED_CODE": "52",
         "EXPECTED_CERT_SHA256": "8d4dcd47498efef7bdf1f7765a7305f386b6fece64bf5c9c9171cb582988fda7",
         "EXPECTED_ABIS": "",
-        "GAME_SLUG": "borderline-0.5.0-51"
+        "GAME_SLUG": "borderline-0.5.0-52"
       },
       "steps": [
         {
@@ -52,7 +52,7 @@
         },
         {
           "name": "Verify rules and production build",
-          "run": "set -euo pipefail\nmkdir -p out\nnpm ci\nnpm run ci > out/ci.log 2>&1 || { tail -100 out/ci.log; exit 1; }\nnpm run build:test\nnpx playwright install --with-deps chromium\nnpx playwright test --workers=1 > out/e2e.log 2>&1 || { tail -100 out/e2e.log; exit 1; }\nnpx cap sync android\ncd android\nbash gradlew --no-daemon bundleRelease -PversionName=0.5.0 -PversionCode=51\ncp app/build/outputs/bundle/release/app-release.aab \"../out/$GAME_SLUG.aab\""
+          "run": "set -euo pipefail\nmkdir -p out\nnpm ci\nnpm run ci > out/ci.log 2>&1 || { tail -100 out/ci.log; exit 1; }\nnpm run build:test\nnpx playwright install --with-deps chromium\nnpx playwright test --workers=1 > out/e2e.log 2>&1 || { tail -100 out/e2e.log; exit 1; }\nnpx cap sync android\ncd android\nbash gradlew --no-daemon bundleRelease -PversionName=0.5.0 -PversionCode=52\ncp app/build/outputs/bundle/release/app-release.aab \"../out/$GAME_SLUG.aab\""
         },
         {
           "name": "Verify final signature, identity and device requirements",
@@ -73,7 +73,7 @@
         {
           "uses": "actions/upload-artifact@v4",
           "with": {
-            "name": "borderline-51-encrypted-candidate",
+            "name": "borderline-52-encrypted-candidate",
             "path": "source/deliverables/\nsource/out/*.log",
             "retention-days": 14,
             "if-no-files-found": "error"
