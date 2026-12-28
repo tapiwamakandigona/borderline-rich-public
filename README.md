@@ -1,5 +1,8 @@
 # Borderline Rich
 
+> **This is an old copy, from 23 December 2026.** The game is developed in the private repo
+> `tapiwamakandigona/borderline-rich`. Do not develop here: see `AGENTS.md`.
+
 *Start broke. Cross borders. Get rich.*
 
 An open-world business-tycoon game for phones. Pick one of six starting regions, each with its
