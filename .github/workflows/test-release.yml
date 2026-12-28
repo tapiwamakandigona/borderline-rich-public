@@ -1,0 +1,98 @@
+{
+ "name": "Test release",
+ "on": {
+  "push": {
+   "branches": [
+    "build/test-*"
+   ]
+  }
+ },
+ "permissions": {
+  "contents": "write"
+ },
+ "jobs": {
+  "apk": {
+   "runs-on": "ubuntu-24.04",
+   "timeout-minutes": 60,
+   "env": {
+    "GAME": "Borderline Rich",
+    "LABEL": "Borderline Test",
+    "SLUG": "borderline-rich",
+    "VER": "0.5.0",
+    "CODE": "52",
+    "PKG": "com.borderlinerich.game",
+    "CERT": "8d4dcd47498efef7bdf1f7765a7305f386b6fece64bf5c9c9171cb582988fda7",
+    "TAG": "test-2026-12-28"
+   },
+   "steps": [
+    {
+     "uses": "actions/checkout@v4",
+     "with": {
+      "persist-credentials": false
+     }
+    },
+    {
+     "uses": "actions/setup-java@v4",
+     "with": {
+      "distribution": "temurin",
+      "java-version": "21"
+     }
+    },
+    {
+     "uses": "actions/setup-node@v4",
+     "with": {
+      "node-version": "22"
+     }
+    },
+    {
+     "name": "Load signing key",
+     "run": "set -euo pipefail; umask 077; SEC=\"$RUNNER_TEMP/sec\"; mkdir -p \"$SEC\"\nprintf '%s' \"$KS_B64\" | base64 -d > \"$SEC/ks\"\nif [ -n \"${PROPS_B64:-}\" ]; then\n  printf '%s' \"$PROPS_B64\" | base64 -d > \"$SEC/props\"\n  get() { sed -n \"s/^ *$1 *= *//p\" \"$SEC/props\" | tr -d '\\r' | head -1; }\n  STORE_PASS=\"$(get storePassword)\"; KEY_PASS=\"$(get keyPassword)\"; KEY_ALIAS=\"$(get keyAlias)\"\n  echo \"::add-mask::$STORE_PASS\"; [ -z \"$KEY_PASS\" ] || echo \"::add-mask::$KEY_PASS\"\nfi\nprintf '%s' \"$STORE_PASS\" > \"$SEC/pass\"; printf '%s' \"${KEY_PASS:-$STORE_PASS}\" > \"$SEC/kpass\"; printf '%s' \"$KEY_ALIAS\" > \"$SEC/alias\"\nkeytool -importkeystore -noprompt -srckeystore \"$SEC/ks\" -srcstorepass:file \"$SEC/pass\" -srckeypass:file \"$SEC/kpass\" -srcalias \"$KEY_ALIAS\" -destkeystore \"$SEC/upload.p12\" -deststoretype PKCS12 -deststorepass:file \"$SEC/pass\" -destkeypass:file \"$SEC/pass\" -destalias \"$KEY_ALIAS\" 2>/dev/null\nopenssl pkcs12 -in \"$SEC/upload.p12\" -passin file:\"$SEC/pass\" -nocerts -nodes -out \"$SEC/k.pem\" 2>/dev/null\ncat source.cms.* | openssl cms -decrypt -binary -inform DER -recip upload-cert.pem -inkey \"$SEC/k.pem\" -out \"$SEC/source.zip\"\nrm \"$SEC/k.pem\"; mkdir \"$SEC/src\"; unzip -q \"$SEC/source.zip\" -d \"$SEC/src\"\n",
+     "env": {
+      "KS_B64": "${{ secrets.ANDROID_KEYSTORE_B64 }}",
+      "STORE_PASS": "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}",
+      "KEY_ALIAS": "${{ secrets.ANDROID_KEY_ALIAS }}"
+     }
+    },
+    {
+     "name": "Build and check APK",
+     "run": "set -euo pipefail; export SEC=\"$RUNNER_TEMP/sec\" APK=\"$RUNNER_TEMP/out/$SLUG-test.apk\"; KEY_ALIAS=\"$(cat \"$SEC/alias\")\"; export KEY_ALIAS ANDROID_KEY_ALIAS=\"$KEY_ALIAS\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/diag\"; cd \"$SEC/src\"\ncat > \"$RUNNER_TEMP/build.sh\" <<'BUILD'\nset -euo pipefail\nsed -i 's/applicationId \"com.borderlinerich.game\"/applicationId \"com.borderlinerich.game.test\"/' android/app/build.gradle\nsed -i -e 's#<string name=\"app_name\">Borderline Rich<#<string name=\"app_name\">Borderline Test<#' -e 's#<string name=\"title_activity_main\">Borderline Rich<#<string name=\"title_activity_main\">Borderline Test<#' android/app/src/main/res/values/strings.xml\nnpm ci && npm run build && npx cap sync android\nprintf 'storeFile=%s\\nstorePassword=%s\\nkeyAlias=%s\\nkeyPassword=%s\\n' \"$SEC/upload.p12\" \"$(cat \"$SEC/pass\")\" \"$KEY_ALIAS\" \"$(cat \"$SEC/pass\")\" > android/keystore.properties\n(cd android && bash gradlew --no-daemon assembleRelease -PversionName=$VER-test -PversionCode=$CODE)\ncp android/app/build/outputs/apk/release/app-release.apk \"$APK\"\nBUILD\n# Compiler output can quote private source, so it is never printed here.\nbash \"$RUNNER_TEMP/build.sh\" > \"$RUNNER_TEMP/diag/build.log\" 2>&1 || { echo \"::error::Build failed (log kept private)\"; exit 1; }\nBT=$(ls -d \"$ANDROID_HOME\"/build-tools/* | sort -V | tail -1)\n\"$BT/apksigner\" verify --print-certs \"$APK\" | tee \"$RUNNER_TEMP/diag/cert.txt\"; grep -qi \"$CERT\" \"$RUNNER_TEMP/diag/cert.txt\"\n\"$BT/aapt2\" dump badging \"$APK\" | grep -E \"^(package|sdkVersion|targetSdkVersion|application-label:|native-code)\" | tee \"$RUNNER_TEMP/diag/badging.txt\"\ngrep -q \"name='$PKG.test'\" \"$RUNNER_TEMP/diag/badging.txt\"; ls -l \"$APK\"; sha256sum \"$APK\" | tee \"$RUNNER_TEMP/diag/sha256.txt\"\n"
+    },
+    {
+     "name": "Prepare phone emulator",
+     "run": "cat > \"$RUNNER_TEMP/smoke.sh\" <<'S'\nD=\"$RUNNER_TEMP/diag\"; P=\"$PKG.test\"\nadb install -r \"$RUNNER_TEMP/out/$SLUG-test.apk\" > \"$D/install.txt\" 2>&1\nadb shell settings put secure immersive_mode_confirmations confirmed\nadb logcat -c\nadb shell monkey -p \"$P\" -c android.intent.category.LAUNCHER 1 >> \"$D/install.txt\" 2>&1\nfor i in 1 2 3 4; do sleep 25; adb exec-out screencap -p > \"$D/shot$i.png\"; echo \"t$i pid=$(adb shell pidof \"$P\")\" >> \"$D/alive.txt\"; done\nadb logcat -b crash -d | tail -60 > \"$D/crash.txt\"; adb logcat -d -s godot flutter Capacitor AndroidRuntime | tail -80 > \"$D/logcat.txt\"\ncat \"$D/install.txt\" \"$D/alive.txt\"\nS\necho 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm || true",
+     "continue-on-error": true
+    },
+    {
+     "name": "Start the game on an emulator",
+     "uses": "reactivecircus/android-emulator-runner@v2",
+     "continue-on-error": true,
+     "timeout-minutes": 12,
+     "with": {
+      "api-level": 34,
+      "arch": "x86_64",
+      "target": "google_apis",
+      "profile": "pixel_6",
+      "emulator-options": "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot",
+      "script": "bash \"$RUNNER_TEMP/smoke.sh\""
+     }
+    },
+    {
+     "name": "Draft release",
+     "run": "cat > \"$RUNNER_TEMP/notes.md\" <<N\nTest build of the newest $GAME ($VER). It installs as a separate app called \"$LABEL\", next to the Play version, with its own fresh save.\n\n**Install:** open this page on your Android phone, download \\`$SLUG-test.apk\\`, and allow installs from your browser when asked.\n\nGoogle Play purchases and Play Games sign-in don't work in test builds.\nN\ngh release create \"$TAG\" \"$RUNNER_TEMP/out/$SLUG-test.apk\" --repo \"$GITHUB_REPOSITORY\" --target \"$GITHUB_SHA\" --draft --prerelease --title \"$GAME test build, 28 December 2026\" --notes-file \"$RUNNER_TEMP/notes.md\"",
+     "env": {
+      "GH_TOKEN": "${{ github.token }}"
+     }
+    },
+    {
+     "name": "Encrypted diagnostics, remove keys",
+     "if": "always()",
+     "run": "rm -rf \"$RUNNER_TEMP/sec\"; cd \"$RUNNER_TEMP\"; mkdir -p diag; tar czf d.tgz diag\nprintf '%s\\n' \"$DIAG_CERT\" > dc.pem; mkdir dr; cd dr; openssl cms -encrypt -binary -aes-256-cbc -in ../d.tgz -outform DER -out diag.cms ../dc.pem\ngit init -q; git add diag.cms; git -c user.name=ci -c user.email=ci@local commit -qm diag\ngit push -q -f \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/diag/test-$GITHUB_RUN_ID\"",
+     "env": {
+      "GH_TOKEN": "${{ github.token }}",
+      "DIAG_CERT": "-----BEGIN CERTIFICATE-----\nMIIC/zCCAeegAwIBAgIUX0tSocqDnN30pQP3L0vWGVdo4ZUwDQYJKoZIhvcNAQEL\nBQAwDzENMAsGA1UEAwwEZGlhZzAeFw0yNjEyMjgxMjEwMzBaFw0yNzAxMjcxMjEw\nMzBaMA8xDTALBgNVBAMMBGRpYWcwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEK\nAoIBAQCaaF67Wg0uc98UzFAwXRHD2cHkruP3Cty5wS1RGM7ZJ3OmHrOD2ZsBsM3I\n3q1t4s4Df0XVNFR25jIJRCQV8jpGdqJ7jyiC4xPfXyIRrhq4nf5lw69pj49VkWYr\nlqDsky2sANX+m9izW0eRThhxSWhsW1/ofQgIlUIy+z53hfBT2HLM261PlpgGqUNV\nfIRjUDoulTehz00JdwrIgROpepTKJscv53uABrVVz+pu3FMRokvn+joMcJCCVtnt\nxMsx94aphEHwlgphQPDdqNnKkLqycnBHbvOvjyMYu8WJQb+Qqm+2rbtowZKepeJd\nPztApmy1eCXouzd4TI2ZddxHyqblAgMBAAGjUzBRMB0GA1UdDgQWBBR0zkmCkyT1\nih1KN/+EDUvVssPUuDAfBgNVHSMEGDAWgBR0zkmCkyT1ih1KN/+EDUvVssPUuDAP\nBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQAJRV0A9y8bQZ2RTDGi\nKcPWzk0NpxbZvsqnMIdVdjGseUHWhTiZoblluH1FPUPGJRGpszCg0N4F7K+1WdvM\nB8fWBbSujDxywJqrG2avGWsVS87qW/5AmC0R1Esqx5d/4bjcQusSZhf1dFo3+k+z\nbAUtuOf2BNxURzaQh3uV+o6NfBhVg9afWeVmWFcpTbFjrcMwVQOBFKVu7Iyalxlc\neSPNSLBonuw136X3rdRg7czUslmSyfGafRP04WRj3ZkzTaDiK0psa6+qMC4BvsBj\nDvW+on8GdlCyE+dQxhhMyu05PZf3mQKSUGG7++xIN9mfkgMWWLNaSTbrish9pDOu\nRhH+\n-----END CERTIFICATE-----\n"
+     }
+    }
+   ]
+  }
+ }
+}
