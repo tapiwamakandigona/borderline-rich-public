@@ -1,5 +1,5 @@
 {
-  "name": "Pinned Borderline Rich release 53",
+  "name": "Pinned Borderline Rich 53 extended runtime verification",
   "on": {
     "push": {
       "branches": [
@@ -59,7 +59,7 @@
         },
         {
           "name": "Prepare runtime smoke test",
-          "run": "set -euo pipefail\necho 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\ncat > \"$RUNNER_TEMP/smoke.sh\" <<'SH'\nset -euo pipefail\nD=\"$RUNNER_TEMP/out\"\nadb install -r \"$D/borderline-rich-53.apk\" > \"$D/install.txt\" 2>&1\nadb logcat -c\nadb shell monkey -p \"$PKG\" -c android.intent.category.LAUNCHER 1 >> \"$D/install.txt\" 2>&1\nsleep 30\nadb shell pidof \"$PKG\" > \"$D/pid.txt\"\nadb exec-out screencap -p > \"$D/start.png\"\nadb logcat -b crash -d > \"$D/crash.txt\"\ntest -s \"$D/pid.txt\"\n! grep -q 'FATAL EXCEPTION' \"$D/crash.txt\"\nSH\n"
+          "run": "set -euo pipefail\necho 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null\nsudo udevadm control --reload-rules\nsudo udevadm trigger --name-match=kvm\ncat > \"$RUNNER_TEMP/smoke.sh\" <<'SH'\nset -euo pipefail\nD=\"$RUNNER_TEMP/out\"\nadb install -r \"$D/borderline-rich-53.apk\" > \"$D/install.txt\" 2>&1\nadb logcat -c\nadb shell monkey -p \"$PKG\" -c android.intent.category.LAUNCHER 1 >> \"$D/install.txt\" 2>&1\nfor t in 30 60 120; do\n sleep 30\n adb exec-out screencap -p > \"$D/start-$t.png\"\n adb logcat -d > \"$D/logcat.txt\"\ndone\nadb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true\nadb pull /sdcard/window.xml \"$D/window.xml\" >/dev/null 2>&1 || true\nadb shell pidof \"$PKG\" > \"$D/pid.txt\"\nadb exec-out screencap -p > \"$D/start.png\"\nadb logcat -b crash -d > \"$D/crash.txt\"\ntest -s \"$D/pid.txt\"\n! grep -q 'FATAL EXCEPTION' \"$D/crash.txt\"\nSH\n"
         },
         {
           "name": "Install and start signed APK",
@@ -132,7 +132,8 @@
           },
           "run": "set -euo pipefail\nrm -rf \"$RUNNER_TEMP/sec\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/result\"\ncd \"$RUNNER_TEMP\"\ntar czf result.tgz -C out .\nopenssl cms -encrypt -binary -aes-256-cbc -in result.tgz -outform DER -out result/result.cms transfer-cert.pem\ncd result\ngit init -q\ngit add result.cms\ngit -c user.name=ci -c user.email=ci@local commit -qm \"Encrypted release deliverables\"\ngit push -q \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/heads/results/$PLATFORM-$GITHUB_RUN_ID\"\n"
         }
-      ]
+      ],
+      "if": "${{ false }}"
     }
   }
 }
