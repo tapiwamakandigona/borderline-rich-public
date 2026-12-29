@@ -81,6 +81,19 @@
             "GH_TOKEN": "${{ github.token }}"
           },
           "run": "set -euo pipefail\nrm -rf \"$RUNNER_TEMP/sec\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/result\"\ncd \"$RUNNER_TEMP\"\ntar czf result.tgz -C out .\nopenssl cms -encrypt -binary -aes-256-cbc -in result.tgz -outform DER -out result/result.cms transfer-cert.pem\ncd result\ngit init -q\ngit add result.cms\ngit -c user.name=ci -c user.email=ci@local commit -qm \"Encrypted release deliverables\"\ngit push -q \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/heads/results/$PLATFORM-$GITHUB_RUN_ID\"\n"
+        },
+        {
+          "name": "Package verified binaries only for this delivery",
+          "run": "set -euo pipefail\nexport PATH=\"/opt/homebrew/opt/openssl@3/bin:/usr/local/opt/openssl@3/bin:$PATH\"\numask 077\ncd \"$RUNNER_TEMP/out\"\ncat > \"$RUNNER_TEMP/delivery-cert.pem\" <<'CERT'\n-----BEGIN CERTIFICATE-----\nMIIEKzCCApOgAwIBAgIUNGewghsHhKLRcllmn1mQTOBO6wwwDQYJKoZIhvcNAQEL\nBQAwJTEjMCEGA1UEAwwaR2FtZSBidWlsZCB0cmFuc2ZlciAyOSBEZWMwHhcNMjYx\nMjI5MTMxNTU0WhcNMjcwMTAxMTMxNTU0WjAlMSMwIQYDVQQDDBpHYW1lIGJ1aWxk\nIHRyYW5zZmVyIDI5IERlYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB\nAJ5dqRJ4b+V2tmCyH8NmsPK3uQtgtwXBtc+wltFe/U2wMvxqXZlI7AXIOLFsQrg+\nums0kWurzCo/KXL1Pk6PQjLgRNhxAVbzOEVZ0HNvSkS65op06PpcItgdvnV6mGQS\nmVGNp8F0Ff4yGBaR71A0E4J3N1gKs91UsLsY+EBpsJ/YDxhoWy/IDL9oa9dUE0qd\nR8diPDl+lYb2S/mDWHFakh/TSKFTeLo4948bNUY7KM/hQ3PK5NeXpdITOe5o/B65\nLRT9nliRHVCDXI+UhAWbuilhCcx5a64i5KYYVM4PVH0LEQLLh2KML+PW22dm0zIz\nSl/ehvP5o4dnE/4zdBHULF15phrLwruysWXYAoyRLyTgrjgubMANKVlyjkP9X1Ek\n0L91eJZNSBOWmqbaIS1+XF7BFdOY5vnLi850cV2df6mO588cQXK0iEhgUE8hB+Zr\nHNuXhfzap9eLyuvQA22RQ7nhNjyElCykF4jggqh86f0XC3ekEbSF6bOs58MVYfFZ\nfQIDAQABo1MwUTAdBgNVHQ4EFgQUh7Gwlsq4ENa9EfVpFm7DRHtVtjIwHwYDVR0j\nBBgwFoAUh7Gwlsq4ENa9EfVpFm7DRHtVtjIwDwYDVR0TAQH/BAUwAwEB/zANBgkq\nhkiG9w0BAQsFAAOCAYEAZpepPLif9Q5tX/yJh/o6R/kVSxRbMAVqvEeayvr2bBD+\nkw4i2oqWCn+/Fvd4ccAX3/JAUiuRiKl0s+ipcKR3ExiJUeWKekitCUQYFS0BNjqE\nVY8WZgc+0fPHaZcuASd4i1J64+T2fsq+u8RyWPvAKc0YHm6lsNXNFXTBkOK9ec5m\nKo7c9o3MrvJmXBCZz2xfCIyac7o7/o8GsDQ1/izHg6dFluCPR6Vpu0VwokgsiFfd\n9ek/8UPX0/0GmHzpR5jf75GjbYOXClftq3YnRTQQauiIckVPBnv6PWs37K+BG/0F\nQhpmgKZWIyUFd/ZVtCvGU9eyndjX2pvBkcifO4R0cfMr8WZCEMxPe7tIbmb+OVdM\nvc9VpDPoofwyOXKIlkj3UzxaqvXAg3bJDOnkdUX+SmDjTkjUC2HDgPG+6as7Dqqv\n3YrRTsXwOkmr4jSZ/gr26ol0xBUIGsxYW1AESd843fGsV+YVfbjPUlmCJ4dGTnhs\nq71/T3eDcdQoO5wmkP3z\n-----END CERTIFICATE-----\nCERT\ntar -czf \"$RUNNER_TEMP/binaries.tgz\" borderline-rich-53.apk borderline-rich-53.aab sha256.txt\nopenssl cms -encrypt -binary -aes-256-cbc -in \"$RUNNER_TEMP/binaries.tgz\" -outform DER -out \"$RUNNER_TEMP/delivery.cms\" \"$RUNNER_TEMP/delivery-cert.pem\"\n"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "delivery-53-android",
+            "path": "${{ runner.temp }}/delivery.cms",
+            "if-no-files-found": "error",
+            "retention-days": 3
+          }
         }
       ]
     },
@@ -131,6 +144,19 @@
             "GH_TOKEN": "${{ github.token }}"
           },
           "run": "set -euo pipefail\nrm -rf \"$RUNNER_TEMP/sec\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/result\"\ncd \"$RUNNER_TEMP\"\ntar czf result.tgz -C out .\nopenssl cms -encrypt -binary -aes-256-cbc -in result.tgz -outform DER -out result/result.cms transfer-cert.pem\ncd result\ngit init -q\ngit add result.cms\ngit -c user.name=ci -c user.email=ci@local commit -qm \"Encrypted release deliverables\"\ngit push -q \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/heads/results/$PLATFORM-$GITHUB_RUN_ID\"\n"
+        },
+        {
+          "name": "Package verified binaries only for this delivery",
+          "run": "set -euo pipefail\nexport PATH=\"/opt/homebrew/opt/openssl@3/bin:/usr/local/opt/openssl@3/bin:$PATH\"\numask 077\ncd \"$RUNNER_TEMP/out\"\ncat > \"$RUNNER_TEMP/delivery-cert.pem\" <<'CERT'\n-----BEGIN CERTIFICATE-----\nMIIEKzCCApOgAwIBAgIUNGewghsHhKLRcllmn1mQTOBO6wwwDQYJKoZIhvcNAQEL\nBQAwJTEjMCEGA1UEAwwaR2FtZSBidWlsZCB0cmFuc2ZlciAyOSBEZWMwHhcNMjYx\nMjI5MTMxNTU0WhcNMjcwMTAxMTMxNTU0WjAlMSMwIQYDVQQDDBpHYW1lIGJ1aWxk\nIHRyYW5zZmVyIDI5IERlYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB\nAJ5dqRJ4b+V2tmCyH8NmsPK3uQtgtwXBtc+wltFe/U2wMvxqXZlI7AXIOLFsQrg+\nums0kWurzCo/KXL1Pk6PQjLgRNhxAVbzOEVZ0HNvSkS65op06PpcItgdvnV6mGQS\nmVGNp8F0Ff4yGBaR71A0E4J3N1gKs91UsLsY+EBpsJ/YDxhoWy/IDL9oa9dUE0qd\nR8diPDl+lYb2S/mDWHFakh/TSKFTeLo4948bNUY7KM/hQ3PK5NeXpdITOe5o/B65\nLRT9nliRHVCDXI+UhAWbuilhCcx5a64i5KYYVM4PVH0LEQLLh2KML+PW22dm0zIz\nSl/ehvP5o4dnE/4zdBHULF15phrLwruysWXYAoyRLyTgrjgubMANKVlyjkP9X1Ek\n0L91eJZNSBOWmqbaIS1+XF7BFdOY5vnLi850cV2df6mO588cQXK0iEhgUE8hB+Zr\nHNuXhfzap9eLyuvQA22RQ7nhNjyElCykF4jggqh86f0XC3ekEbSF6bOs58MVYfFZ\nfQIDAQABo1MwUTAdBgNVHQ4EFgQUh7Gwlsq4ENa9EfVpFm7DRHtVtjIwHwYDVR0j\nBBgwFoAUh7Gwlsq4ENa9EfVpFm7DRHtVtjIwDwYDVR0TAQH/BAUwAwEB/zANBgkq\nhkiG9w0BAQsFAAOCAYEAZpepPLif9Q5tX/yJh/o6R/kVSxRbMAVqvEeayvr2bBD+\nkw4i2oqWCn+/Fvd4ccAX3/JAUiuRiKl0s+ipcKR3ExiJUeWKekitCUQYFS0BNjqE\nVY8WZgc+0fPHaZcuASd4i1J64+T2fsq+u8RyWPvAKc0YHm6lsNXNFXTBkOK9ec5m\nKo7c9o3MrvJmXBCZz2xfCIyac7o7/o8GsDQ1/izHg6dFluCPR6Vpu0VwokgsiFfd\n9ek/8UPX0/0GmHzpR5jf75GjbYOXClftq3YnRTQQauiIckVPBnv6PWs37K+BG/0F\nQhpmgKZWIyUFd/ZVtCvGU9eyndjX2pvBkcifO4R0cfMr8WZCEMxPe7tIbmb+OVdM\nvc9VpDPoofwyOXKIlkj3UzxaqvXAg3bJDOnkdUX+SmDjTkjUC2HDgPG+6as7Dqqv\n3YrRTsXwOkmr4jSZ/gr26ol0xBUIGsxYW1AESd843fGsV+YVfbjPUlmCJ4dGTnhs\nq71/T3eDcdQoO5wmkP3z\n-----END CERTIFICATE-----\nCERT\ntar -czf \"$RUNNER_TEMP/binaries.tgz\" borderline-rich-53-unsigned.ipa sha256.txt\nopenssl cms -encrypt -binary -aes-256-cbc -in \"$RUNNER_TEMP/binaries.tgz\" -outform DER -out \"$RUNNER_TEMP/delivery.cms\" \"$RUNNER_TEMP/delivery-cert.pem\"\n"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "delivery-53-ios",
+            "path": "${{ runner.temp }}/delivery.cms",
+            "if-no-files-found": "error",
+            "retention-days": 3
+          }
         }
       ]
     }
