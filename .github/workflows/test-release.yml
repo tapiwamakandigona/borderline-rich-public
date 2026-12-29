@@ -1,5 +1,5 @@
 {
-  "name": "Pinned Borderline Rich 53 extended runtime verification",
+  "name": "Pinned Borderline Rich 53 unsigned iOS Intel retry",
   "on": {
     "push": {
       "branches": [
@@ -82,10 +82,11 @@
           },
           "run": "set -euo pipefail\nrm -rf \"$RUNNER_TEMP/sec\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/result\"\ncd \"$RUNNER_TEMP\"\ntar czf result.tgz -C out .\nopenssl cms -encrypt -binary -aes-256-cbc -in result.tgz -outform DER -out result/result.cms transfer-cert.pem\ncd result\ngit init -q\ngit add result.cms\ngit -c user.name=ci -c user.email=ci@local commit -qm \"Encrypted release deliverables\"\ngit push -q \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/heads/results/$PLATFORM-$GITHUB_RUN_ID\"\n"
         }
-      ]
+      ],
+      "if": "${{ false }}"
     },
     "ios": {
-      "runs-on": "macos-latest",
+      "runs-on": "macos-15-intel",
       "timeout-minutes": 55,
       "env": {
         "PLATFORM": "ios"
@@ -132,8 +133,7 @@
           },
           "run": "set -euo pipefail\nrm -rf \"$RUNNER_TEMP/sec\"\nmkdir -p \"$RUNNER_TEMP/out\" \"$RUNNER_TEMP/result\"\ncd \"$RUNNER_TEMP\"\ntar czf result.tgz -C out .\nopenssl cms -encrypt -binary -aes-256-cbc -in result.tgz -outform DER -out result/result.cms transfer-cert.pem\ncd result\ngit init -q\ngit add result.cms\ngit -c user.name=ci -c user.email=ci@local commit -qm \"Encrypted release deliverables\"\ngit push -q \"https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY\" \"HEAD:refs/heads/results/$PLATFORM-$GITHUB_RUN_ID\"\n"
         }
-      ],
-      "if": "${{ false }}"
+      ]
     }
   }
 }
